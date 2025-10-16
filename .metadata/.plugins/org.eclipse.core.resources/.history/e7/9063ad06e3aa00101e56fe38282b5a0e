@@ -1,0 +1,231 @@
+package model;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.*;
+
+/**
+ * Arquivo único Vendas.java (package model)
+ * Versão revisada: classes internas estáticas, campos privados, getters/setters,
+ * enums para status/forma de pagamento, evitando reflexão para setar ID.
+ * Pronto para compilar e usar em projetos pequenos.
+ */
+public class Vendas {
+
+    // ==================== ENUMS ====================
+    public enum FormaPagamento { PIX, CARTAO, FINANCIAMENTO, BOLETO }
+    public enum StatusVenda { PENDENTE, CONCLUIDA, CANCELADA }
+
+    // ==================== CLASSE CARRO ====================
+    static class Carro {
+        private long idCarro;
+        private String marca;
+        private String modelo;
+        private int ano;
+        private BigDecimal preco;
+        public Carro(long idCarro, String marca, String modelo, int ano, BigDecimal preco, String cor, String placa) {
+            this.idCarro = idCarro;
+            this.marca = marca;
+            this.modelo = modelo;
+            this.ano = ano;
+            this.preco = preco.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        public long getIdCarro() { return idCarro; }
+        public BigDecimal getPreco() { return preco; }
+        public String getMarca() { return marca; }
+        public String getModelo() { return modelo; }
+        public int getAno() { return ano; }
+
+        public String getDescricao() {
+            return marca + " " + modelo + " (" + ano + ")";
+        }
+
+        @Override
+        public String toString() {
+            return getDescricao() + " - R$ " + preco;
+        }
+    }
+
+    // ==================== CLASSE CLIENTE ====================
+    static class Cliente {
+        private long idCliente;
+        private String nome;
+        private String cpf;
+        public Cliente(long idCliente, String nome, String cpf, String telefone, String email) {
+            this.idCliente = idCliente;
+            this.nome = nome;
+            this.cpf = cpf;
+        }
+
+        public long getIdCliente() { return idCliente; }
+        public String getNome() { return nome; }
+
+        @Override
+        public String toString() { return nome + " (CPF: " + cpf + ")"; }
+    }
+
+    // ==================== CLASSE VENDEDOR ====================
+    static class Vendedor {
+        private long idVendedor;
+        private String nome;
+        private BigDecimal comissaoPercent; // ex: 0.05 = 5%
+
+        public Vendedor(long idVendedor, String nome, BigDecimal comissaoPercent) {
+            this.idVendedor = idVendedor;
+            this.nome = nome;
+            this.comissaoPercent = comissaoPercent.setScale(4, RoundingMode.HALF_UP);
+        }
+
+        public long getIdVendedor() { return idVendedor; }
+        public String getNome() { return nome; }
+        public BigDecimal getComissaoPercent() { return comissaoPercent; }
+
+        @Override
+        public String toString() { return nome + " (Comissão: " + comissaoPercent.multiply(new BigDecimal("100")).setScale(2) + "%)"; }
+    }
+
+    // ==================== CLASSE VENDA ====================
+    static class Venda {
+        private long idVenda;
+        private LocalDate dataVenda;
+        private Carro carro;
+        private Cliente cliente;
+        private Vendedor vendedor;
+        private BigDecimal descontoPercent = BigDecimal.ZERO; // entre 0 e 1
+        private BigDecimal taxa = BigDecimal.ZERO; // taxa fixa em R$
+        private FormaPagamento formaPagamento;
+        private StatusVenda statusVenda = StatusVenda.PENDENTE;
+        public Venda(long idVenda, LocalDate dataVenda, Carro carro, Cliente cliente, Vendedor vendedor, FormaPagamento formaPagamento) {
+            this.idVenda = idVenda;
+            this.dataVenda = dataVenda;
+            this.carro = carro;
+            this.cliente = cliente;
+            this.vendedor = vendedor;
+            this.formaPagamento = formaPagamento;
+        }
+
+        // --- Getters / Setters ---
+        public long getIdVenda() { return idVenda; }
+        public void setIdVenda(long idVenda) { this.idVenda = idVenda; }
+        public LocalDate getDataVenda() { return dataVenda; }
+        public Carro getCarro() { return carro; }
+        public Cliente getCliente() { return cliente; }
+        public Vendedor getVendedor() { return vendedor; }
+        public StatusVenda getStatusVenda() { return statusVenda; }
+        public void setStatusVenda(StatusVenda statusVenda) { this.statusVenda = statusVenda; }
+        public void setTaxa(BigDecimal taxa) { this.taxa = taxa.setScale(2, RoundingMode.HALF_UP); }
+        public BigDecimal getTaxa() { return taxa; }
+        public void setDescontoPercent(BigDecimal descontoPercent) {
+            if (descontoPercent == null) return;
+            if (descontoPercent.compareTo(BigDecimal.ZERO) < 0 || descontoPercent.compareTo(BigDecimal.ONE) > 0) {
+                throw new IllegalArgumentException("Percentual deve ser entre 0 e 1");
+            }
+            this.descontoPercent = descontoPercent;
+        }
+        public BigDecimal getDescontoPercent() { return descontoPercent; }
+
+        // --- Métodos principais ---
+        public BigDecimal calcularTotal() {
+            BigDecimal precoBase = carro.getPreco();
+            BigDecimal desconto = precoBase.multiply(descontoPercent).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal total = precoBase.subtract(desconto).add(taxa).setScale(2, RoundingMode.HALF_UP);
+            return total.max(BigDecimal.ZERO);
+        }
+
+        public void aplicarDesconto(BigDecimal percentual) {
+            setDescontoPercent(percentual);
+        }
+
+        public BigDecimal calcularComissao() {
+            BigDecimal total = calcularTotal();
+            return total.multiply(vendedor.getComissaoPercent()).setScale(2, RoundingMode.HALF_UP);
+        }
+
+        public void cancelarVenda(String motivo) {
+            this.statusVenda = StatusVenda.CANCELADA;
+        }
+
+        public String gerarRecibo() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("=== RECIBO DE VENDA ===\n");
+            sb.append("Venda ID: ").append(idVenda).append("\n");
+            sb.append("Data: ").append(dataVenda).append("\n");
+            sb.append("Cliente: ").append(cliente.getNome()).append("\n");
+            sb.append("Carro: ").append(carro.getDescricao()).append("\n");
+            sb.append("Forma Pagamento: ").append(formaPagamento).append("\n");
+            sb.append("Valor Total: R$ ").append(calcularTotal()).append("\n");
+            sb.append("Vendedor: ").append(vendedor.getNome()).append("\n");
+            sb.append("Status: ").append(statusVenda).append("\n");
+            sb.append("=======================\n");
+            return sb.toString();
+        }
+
+        public String exibirResumo() {
+            return String.format("Venda[%d] - %s - %s - R$ %s - %s",
+                    idVenda, cliente.getNome(), carro.getDescricao(), calcularTotal(), statusVenda);
+        }
+
+        @Override
+        public String toString() {
+            return exibirResumo();
+        }
+    }
+
+    // ==================== REPOSITÓRIO ====================
+    static class VendaRepository {
+        private final Map<Long, Venda> storage = new LinkedHashMap<>();
+        private long nextId = 1;
+
+        public Venda registrarVenda(Venda venda) {
+            long id = nextId++;
+            venda.setIdVenda(id);
+            storage.put(id, venda);
+            return venda;
+        }
+
+        public List<Venda> listarVendas() {
+            return new ArrayList<>(storage.values());
+        }
+
+        public Optional<Venda> buscarVendaPorId(long id) {
+            return Optional.ofNullable(storage.get(id));
+        }
+
+        public List<Venda> filtrarPorStatus(StatusVenda status) {
+            List<Venda> result = new ArrayList<>();
+            for (Venda v : storage.values()) {
+                if (v.getStatusVenda() == status) result.add(v);
+            }
+            return result;
+        }
+
+        public boolean removerVenda(long id) {
+            return storage.remove(id) != null;
+        }
+    }
+
+    // ==================== MAIN DE EXEMPLO ====================
+    public static void main(String[] args) {
+        Carro carro = new Carro(1, "Toyota", "Corolla", 2022, new BigDecimal("120000.00"), "Prata", "ABC-1234");
+        Cliente cliente = new Cliente(1, "João Silva", "111.222.333-44", "4899999-9999", "joao@email.com");
+        Vendedor vendedor = new Vendedor(1, "Maria Souza", new BigDecimal("0.05")); // 5%
+
+        Venda venda = new Venda(0, LocalDate.now(), carro, cliente, vendedor, FormaPagamento.PIX);
+        venda.aplicarDesconto(new BigDecimal("0.10")); // 10%
+        venda.setTaxa(new BigDecimal("500.00"));
+
+        VendaRepository repo = new VendaRepository();
+        repo.registrarVenda(venda);
+
+        System.out.println(venda.exibirResumo());
+        System.out.println("Comissão: R$ " + venda.calcularComissao());
+        System.out.println(venda.gerarRecibo());
+
+        System.out.println("--- Todas as vendas ---");
+        for (Venda v : repo.listarVendas()) {
+            System.out.println(v);
+        }
+    }
+}

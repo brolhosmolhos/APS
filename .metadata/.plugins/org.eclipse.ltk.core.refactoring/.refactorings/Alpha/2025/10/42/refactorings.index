@@ -1,0 +1,12 @@
+1760654722616	Rename compilation unit 'vendas.java'
+1760654748516	Rename type 'Vendas'
+1760654804471	Rename type 'vendas'
+1760654828699	Delete element
+1760655249502	Delete element
+1760655423760	Delete element
+1760656033125	Rename package 'DAO'
+1760656048750	Encapsulate field 'SELECT_BY_ID, ...'
+1760656153653	Delete element
+1760656214219	Rename package 'dao'
+1760656230403	Delete element
+1760656282186	Encapsulate field 'SELECT_BY_ID, ...'
